@@ -1,4 +1,4 @@
-name: Build Java Azan APKs
+name: Build Azan APKs
 
 on:
   push:
@@ -39,7 +39,6 @@ jobs:
       # the real release key; otherwise Gradle signs them with the debug key so
       # the workflow still produces installable files.
       - name: Restore release keystore
-        working-directory: azan-java
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -55,12 +54,13 @@ jobs:
             echo "::warning::No keystore secrets configured; APKs will be signed with the debug key."
           fi
 
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :app:testReleaseUnitTest
+
       - name: Build APKs (armeabi-v7a, arm64-v8a, universal)
-        working-directory: azan-java
         run: ./gradlew --no-daemon :app:assembleRelease -PabiSplits
 
       - name: Collect APKs and checksums
-        working-directory: azan-java
         run: |
           VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle | head -1)
           VERSION=${VERSION:-1.0}
@@ -76,18 +76,19 @@ jobs:
       - name: Upload APKs as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: azan-java-apks
-          path: azan-java/out/*
+          name: azan-apks
+          path: out/*
 
-      - name: Attach APKs to GitHub Release
+      - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        working-directory: azan-java
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="$GITHUB_REF_NAME"
+          NOTES="نسخه $TAG اپلیکیشن اذان. فایل مناسب گوشی خود را دانلود و نصب کنید:
+          - \`azan-$VERSION-arm64-v8a.apk\` برای گوشی‌های جدید
+          - \`azan-$VERSION-armeabi-v7a.apk\` برای گوشی‌های قدیمی‌تر
+          - \`azan-$VERSION-universal.apk\` اگر مطمئن نیستید"
           gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --title "$TAG" \
-                 --notes "نسخه $TAG اپلیکیشن اذان — APK مناسب گوشی خود را دانلود و نصب کنید: arm64-v8a برای گوشی‌های جدید، armeabi-v7a برای گوشی‌های قدیمی‌تر و universal در صورت شک." \
-                 || true
+            || gh release create "$TAG" --title "$TAG" --notes "$NOTES" || true
           gh release upload "$TAG" out/*.apk out/SHA256SUMS --clobber

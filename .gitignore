@@ -84,17 +84,10 @@ lint/tmp/
 # Android Profiling
 *.hprof
 
-# Node dependencies (this repo is standalone; CI runs npm ci)
-node_modules/
-
-# NOTE: capacitor-cordova-android-plugins, app/src/main/assets/public and the
-# generated Capacitor config files are intentionally TRACKED so the APK can be
-# built by CI without the parent web project.
-
 # Signing material — never commit
 *.jks
 *.keystore
 keystore.properties
 
 # Release outputs — GitHub Actions builds and publishes these (#java-release.yml)
-azan-java/dist/
+dist/
