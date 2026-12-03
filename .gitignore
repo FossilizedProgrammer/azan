@@ -95,3 +95,6 @@ node_modules/
 *.jks
 *.keystore
 keystore.properties
+
+# Release outputs — GitHub Actions builds and publishes these (#java-release.yml)
+azan-java/dist/
