@@ -97,6 +97,7 @@ public class MainActivity extends AppCompatActivity {
                 prefs.setAudioSource(Prefs.AUDIO_CUSTOM);
                 Toast.makeText(this, "صدای سفارشی با موفقیت بارگذاری شد!", Toast.LENGTH_SHORT).show();
                 rebuildCurrentTab();
+                measureCustomAudio(uri);
             });
 
     public interface LocationCallback {
@@ -178,6 +179,14 @@ public class MainActivity extends AppCompatActivity {
 
     public void pickCustomAudio() {
         audioPicker.launch(new String[]{"audio/*"});
+    }
+
+    /** Measures the chosen file in the background so playback can raise it to full loudness. */
+    private void measureCustomAudio(final Uri uri) {
+        new Thread(() -> {
+            float peak = AudioLevel.peakDb(getApplicationContext(), uri);
+            prefs.setCustomAudioPeakDb(peak);
+        }, "adhan-audio-peak").start();
     }
 
     public void requestCurrentLocation(LocationCallback callback) {

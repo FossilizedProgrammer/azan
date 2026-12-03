@@ -4,12 +4,17 @@ import android.content.Context;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 
-/** Plays the selected adhan audio source. The default adhan is bundled in res/raw. */
+/**
+ * Plays the selected adhan audio source. The default adhan is bundled in res/raw.
+ * Every source is boosted up to the same loudness so one file is not quieter than another.
+ */
 public class AdhanPlayer {
 
     private MediaPlayer player;
+    private LoudnessEnhancer boost;
 
     public void play(Context context, Prefs prefs, final Runnable onComplete,
                      final Runnable onError) {
@@ -35,9 +40,18 @@ public class AdhanPlayer {
                 }
             }
 
+            float gainDb = AudioLevel.gainDb(peakDb(context, prefs));
             float volume = prefs.getVolume();
-            mp.setVolume(volume, volume);
-            mp.setOnPreparedListener(mediaPlayer -> mediaPlayer.start());
+            if (gainDb < 0f) {
+                // Already louder than the target: turn it down instead of clipping.
+                volume *= (float) Math.pow(10.0, gainDb / 20.0);
+            }
+            mp.setVolume(clamp(volume), clamp(volume));
+            final float boostDb = Math.max(0f, gainDb);
+            mp.setOnPreparedListener(mediaPlayer -> {
+                if (boostDb > 0f) applyBoost(mediaPlayer, boostDb);
+                mediaPlayer.start();
+            });
             mp.setOnCompletionListener(mediaPlayer -> {
                 if (onComplete != null) onComplete.run();
             });
@@ -52,7 +66,38 @@ public class AdhanPlayer {
         }
     }
 
+    /** Peak of the source that is about to play, or NaN when it has never been measured. */
+    private static float peakDb(Context context, Prefs prefs) {
+        if (Prefs.AUDIO_CUSTOM.equals(prefs.getAudioSource())) {
+            return prefs.getCustomAudioPeakDb();
+        }
+        return AudioLevel.bundledPeakDb();
+    }
+
+    private static float clamp(float value) {
+        return Math.max(0f, Math.min(1f, value));
+    }
+
+    private void applyBoost(MediaPlayer mediaPlayer, float gainDb) {
+        try {
+            LoudnessEnhancer enhancer = new LoudnessEnhancer(mediaPlayer.getAudioSessionId());
+            enhancer.setTargetGain(Math.round(gainDb * 100f));
+            enhancer.setEnabled(true);
+            boost = enhancer;
+        } catch (Throwable ignored) {
+            // Effect not available on this device.
+        }
+    }
+
     public void release() {
+        if (boost != null) {
+            try {
+                boost.release();
+            } catch (Throwable ignored) {
+                // Already released.
+            }
+            boost = null;
+        }
         if (player == null) return;
         try {
             player.stop();

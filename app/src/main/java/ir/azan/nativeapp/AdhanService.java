@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -39,10 +40,24 @@ public class AdhanService extends Service {
         startForeground(Notifications.ID_AZAN, notification);
 
         playing = true;
-        player.play(this, new Prefs(this), this::stopSelf, this::stopSelf);
+        Prefs prefs = new Prefs(this);
+        player.play(this, prefs, this::stopSelf, this::stopSelf);
+        measureCustomAudio(prefs);
 
         acquireWakeLock();
         return START_NOT_STICKY;
+    }
+
+    /** Files chosen before loudness matching existed still get measured, for the next adhan. */
+    private void measureCustomAudio(final Prefs prefs) {
+        if (!Prefs.AUDIO_CUSTOM.equals(prefs.getAudioSource())) return;
+        if (!Float.isNaN(prefs.getCustomAudioPeakDb())) return;
+        final String uri = prefs.getCustomAudioUri();
+        if (uri == null) return;
+        new Thread(() -> {
+            float peak = AudioLevel.peakDb(getApplicationContext(), Uri.parse(uri));
+            if (!Float.isNaN(peak)) prefs.setCustomAudioPeakDb(peak);
+        }, "adhan-audio-peak").start();
     }
 
     private void acquireWakeLock() {

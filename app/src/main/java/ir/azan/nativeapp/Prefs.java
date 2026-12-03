@@ -101,7 +101,17 @@ public class Prefs {
         sp.edit()
                 .putString("custom_audio_uri", uri)
                 .putString("custom_audio_name", name)
+                .putFloat("custom_audio_peak", Float.NaN)
                 .apply();
+    }
+
+    /** Measured peak of the custom file in dBFS; NaN until it is measured. */
+    public float getCustomAudioPeakDb() {
+        return sp.getFloat("custom_audio_peak", Float.NaN);
+    }
+
+    public void setCustomAudioPeakDb(float peakDb) {
+        sp.edit().putFloat("custom_audio_peak", peakDb).apply();
     }
 
     // ----------------------------------------------------------------- display
