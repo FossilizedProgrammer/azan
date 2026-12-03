@@ -3,6 +3,8 @@ package ir.azan.nativeapp;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,14 +14,26 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
-/** Shown over the lock screen when a prayer time arrives. */
+/** Shown over the lock screen when a prayer time arrives. Plays the adhan on its own. */
 public class AdhanAlertActivity extends AppCompatActivity {
+
+    /** Give up restarting playback after this long; the audio may simply be finished. */
+    private static final long RESTART_WINDOW_MS = 20_000L;
+
+    private final Handler handler = new Handler();
+    private Prayer prayer;
+    private TextView note;
+    private long openedAt;
+    private int restarts;
+    private boolean everPlayed;
+    private boolean closed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Prayer prayer = Prayer.fromIndex(getIntent().getIntExtra(AlarmScheduler.EXTRA_PRAYER, 0));
+        prayer = Prayer.fromIndex(getIntent().getIntExtra(AlarmScheduler.EXTRA_PRAYER, 0));
         Prefs prefs = new Prefs(this);
 
         if (Build.VERSION.SDK_INT >= 27) {
@@ -74,7 +88,7 @@ public class AdhanAlertActivity extends AppCompatActivity {
         root.addView(close, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView note = Ui.text(this, "صدای اذان در حال پخش است…", 15, Ui.MUTED, false);
+        note = Ui.text(this, "صدای اذان در حال پخش است…", 15, Ui.MUTED, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, Ui.dp(this, 16), 0, 0);
         root.addView(note);
@@ -84,11 +98,54 @@ public class AdhanAlertActivity extends AppCompatActivity {
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
+
+        openedAt = SystemClock.elapsedRealtime();
+        startPlayback();
+        handler.post(tick);
     }
 
+    /** Never wait for a tap: the adhan starts as soon as the screen is up. */
+    private void startPlayback() {
+        if (AdhanService.isPlaying()) return;
+        Intent service = new Intent(this, AdhanService.class)
+                .setAction(AdhanService.ACTION_START)
+                .putExtra(AlarmScheduler.EXTRA_PRAYER, prayer.index);
+        ContextCompat.startForegroundService(this, service);
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (closed) return;
+            boolean playing = AdhanService.isPlaying();
+            if (playing) {
+                everPlayed = true;
+                note.setText("صدای اذان در حال پخش است…");
+            } else if (everPlayed) {
+                note.setText("اذان به پایان رسید. برای بستن، دکمهٔ بالا را بزنید.");
+            } else if (SystemClock.elapsedRealtime() - openedAt < RESTART_WINDOW_MS && restarts < 3) {
+                restarts++;
+                note.setText("در حال آماده‌سازی صدا…");
+                startPlayback();
+            } else {
+                note.setText("صدا پخش نشد. دکمهٔ بالا را بزنید و دوباره امتحان کنید.");
+            }
+            handler.postDelayed(this, 1000);
+        }
+    };
+
     private void closeAlert() {
+        closed = true;
+        handler.removeCallbacksAndMessages(null);
         stopService(new Intent(this, AdhanService.class));
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        closed = true;
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     @Override

@@ -17,6 +17,13 @@ public class AdhanService extends Service {
     private final AdhanPlayer player = new AdhanPlayer();
     private PowerManager.WakeLock wakeLock;
 
+    /** True while the adhan is playing, so the alert screen can tell. */
+    private static volatile boolean playing;
+
+    public static boolean isPlaying() {
+        return playing;
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
@@ -31,6 +38,7 @@ public class AdhanService extends Service {
         Notification notification = Notifications.buildAdhan(this, prayer);
         startForeground(Notifications.ID_AZAN, notification);
 
+        playing = true;
         player.play(this, new Prefs(this), this::stopSelf, this::stopSelf);
 
         acquireWakeLock();
@@ -46,6 +54,7 @@ public class AdhanService extends Service {
 
     @Override
     public void onDestroy() {
+        playing = false;
         player.release();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
