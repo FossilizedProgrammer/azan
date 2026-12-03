@@ -25,6 +25,12 @@ public class AudioLevelTest {
     }
 
     @Test
+    public void eachBundledAdhanHasItsOwnMeasuredPeak() {
+        assertEquals(-0.13f, AudioLevel.bundledPeakDb("second"), 0.001f);
+        assertEquals(-0.65f, AudioLevel.bundledPeakDb("synth"), 0.001f);
+    }
+
+    @Test
     public void capsTheBoostAndIgnoresUnknownFiles() {
         assertEquals(AudioLevel.MAX_BOOST_DB, AudioLevel.gainDb(-60f), 0.01f);
         assertEquals(0f, AudioLevel.gainDb(Float.NaN), 0.01f);

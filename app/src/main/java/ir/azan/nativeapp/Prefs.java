@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 public class Prefs {
 
     public static final String AUDIO_SYNTH = "synth";
+    public static final String AUDIO_SECOND = "second";
     public static final String AUDIO_CUSTOM = "custom";
 
     private static final String FILE = "azan_prefs_native_v1";

@@ -27,6 +27,9 @@ public final class AudioLevel {
     /** Peak of the bundled adhan, measured once with ffmpeg (astats peak level -0.65 dB). */
     public static final float BUNDLED_PEAK_DB = -0.65f;
 
+    /** Peak of the second bundled adhan, measured the same way (-0.13 dB). */
+    public static final float SECOND_PEAK_DB = -0.13f;
+
     private AudioLevel() {}
 
     /**
@@ -87,9 +90,9 @@ public final class AudioLevel {
         }
     }
 
-    /** Peak of the bundled adhan, which never changes. */
-    public static float bundledPeakDb() {
-        return BUNDLED_PEAK_DB;
+    /** Peak of a bundled adhan, which never changes. */
+    public static float bundledPeakDb(String source) {
+        return Prefs.AUDIO_SECOND.equals(source) ? SECOND_PEAK_DB : BUNDLED_PEAK_DB;
     }
 
     private static float decodePeak(MediaCodec codec, MediaExtractor extractor) {

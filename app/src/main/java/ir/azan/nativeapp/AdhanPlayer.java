@@ -30,8 +30,10 @@ public class AdhanPlayer {
             if (Prefs.AUDIO_CUSTOM.equals(source) && prefs.getCustomAudioUri() != null) {
                 mp.setDataSource(context, Uri.parse(prefs.getCustomAudioUri()));
             } else {
+                int raw = Prefs.AUDIO_SECOND.equals(source)
+                        ? R.raw.adhan_second : R.raw.adhan_default;
                 AssetFileDescriptor descriptor = context.getResources()
-                        .openRawResourceFd(R.raw.adhan_default);
+                        .openRawResourceFd(raw);
                 try {
                     mp.setDataSource(descriptor.getFileDescriptor(),
                             descriptor.getStartOffset(), descriptor.getLength());
@@ -68,10 +70,11 @@ public class AdhanPlayer {
 
     /** Peak of the source that is about to play, or NaN when it has never been measured. */
     private static float peakDb(Context context, Prefs prefs) {
-        if (Prefs.AUDIO_CUSTOM.equals(prefs.getAudioSource())) {
+        String source = prefs.getAudioSource();
+        if (Prefs.AUDIO_CUSTOM.equals(source)) {
             return prefs.getCustomAudioPeakDb();
         }
-        return AudioLevel.bundledPeakDb();
+        return AudioLevel.bundledPeakDb(source);
     }
 
     private static float clamp(float value) {

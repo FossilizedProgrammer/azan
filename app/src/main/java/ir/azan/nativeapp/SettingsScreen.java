@@ -88,15 +88,20 @@ public class SettingsScreen implements Screen {
 
         final RadioButton synth = radio("اذان داخلی برنامه (آفلاین)");
         synth.setId(View.generateViewId());
+        final RadioButton second = radio("اذان دوم (آفلاین)");
+        second.setId(View.generateViewId());
         final RadioButton custom = radio("صدای بارگذاری شده سفارشی");
         custom.setId(View.generateViewId());
 
         group.addView(synth);
+        group.addView(second);
         group.addView(custom);
 
         String source = prefs.getAudioSource();
         if (Prefs.AUDIO_CUSTOM.equals(source)) {
             group.check(custom.getId());
+        } else if (Prefs.AUDIO_SECOND.equals(source)) {
+            group.check(second.getId());
         } else {
             group.check(synth.getId());
         }
@@ -104,6 +109,8 @@ public class SettingsScreen implements Screen {
         group.setOnCheckedChangeListener((radioGroup, checkedId) -> {
             if (checkedId == synth.getId()) {
                 prefs.setAudioSource(Prefs.AUDIO_SYNTH);
+            } else if (checkedId == second.getId()) {
+                prefs.setAudioSource(Prefs.AUDIO_SECOND);
             } else if (checkedId == custom.getId()) {
                 prefs.setAudioSource(Prefs.AUDIO_CUSTOM);
                 if (prefs.getCustomAudioUri() == null) {
