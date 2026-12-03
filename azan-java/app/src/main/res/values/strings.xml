@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">اذان</string>
+    <string name="channel_azan">اذان</string>
+    <string name="channel_azan_desc">پخش بانگ اذان در وقت نماز</string>
+    <string name="channel_reminder">یادآوری اذان</string>
+    <string name="channel_reminder_desc">یادآوری پیش از اذان</string>
+</resources>
