@@ -34,6 +34,11 @@ public class AdhanService extends Service {
 
         int index = intent == null ? 0 : intent.getIntExtra(AlarmScheduler.EXTRA_PRAYER, 0);
         Prayer prayer = Prayer.fromIndex(index);
+        // If adhan playback is disabled for this prayer, do nothing.
+        if (!new Prefs(this).isEnabled(prayer)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         Notifications.ensureChannels(this);
 
         Notification notification = Notifications.buildAdhan(this, prayer);

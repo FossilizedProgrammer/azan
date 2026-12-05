@@ -24,6 +24,7 @@ public class AdhanAlertActivity extends AppCompatActivity {
 
     private final Handler handler = new Handler();
     private Prayer prayer;
+    private Prefs prefs;
     private TextView note;
     private long openedAt;
     private int restarts;
@@ -34,7 +35,15 @@ public class AdhanAlertActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prayer = Prayer.fromIndex(getIntent().getIntExtra(AlarmScheduler.EXTRA_PRAYER, 0));
-        Prefs prefs = new Prefs(this);
+        prefs = new Prefs(this);
+
+        // When adhan playback is disabled for this prayer, there is nothing to
+        // show: dismiss immediately instead of presenting the alert screen.
+        if (!prefs.isEnabled(prayer)) {
+            stopService(new Intent(this, AdhanService.class));
+            finish();
+            return;
+        }
 
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
@@ -106,6 +115,10 @@ public class AdhanAlertActivity extends AppCompatActivity {
 
     /** Never wait for a tap: the adhan starts as soon as the screen is up. */
     private void startPlayback() {
+        if (prefs == null || !prefs.isEnabled(prayer)) {
+            closeAlert();
+            return;
+        }
         if (AdhanService.isPlaying()) return;
         Intent service = new Intent(this, AdhanService.class)
                 .setAction(AdhanService.ACTION_START)
@@ -117,12 +130,20 @@ public class AdhanAlertActivity extends AppCompatActivity {
         @Override
         public void run() {
             if (closed) return;
+            if (prefs != null && !prefs.isEnabled(prayer)) {
+                closeAlert();
+                return;
+            }
             boolean playing = AdhanService.isPlaying();
             if (playing) {
                 everPlayed = true;
                 note.setText("صدای اذان در حال پخش است…");
             } else if (everPlayed) {
-                note.setText("اذان به پایان رسید. برای بستن، دکمهٔ بالا را بزنید.");
+                // Playback has finished: close the alert on its own and return.
+                note.setText("اذان به پایان رسید.");
+                handler.removeCallbacks(this);
+                closeAlert();
+                return;
             } else if (SystemClock.elapsedRealtime() - openedAt < RESTART_WINDOW_MS && restarts < 3) {
                 restarts++;
                 note.setText("در حال آماده‌سازی صدا…");
